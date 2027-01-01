@@ -19,6 +19,8 @@ public abstract class ModuleServiceBuilder : IModuleServiceBuilder
 
     private IGameServiceProvider? _serviceProvider;
 
+    private readonly ServiceDescriptor[] _primaryDescriptors = [];
+
     private readonly List<Action<IServiceProvider>> _postInitializationActions = [];
 
     #endregion
@@ -73,6 +75,7 @@ public abstract class ModuleServiceBuilder : IModuleServiceBuilder
         if (serviceProvider is not null && useAsPrimaryProvider)
         {
             InfuseProviderIntoServices(serviceProvider, Services);
+            _primaryDescriptors = [.. Services];
         }
         else
         {
@@ -107,6 +110,14 @@ public abstract class ModuleServiceBuilder : IModuleServiceBuilder
     /// <inheritdoc/>
     public IGameServiceProvider BuildServiceProvider()
     {
+        // The last registration of a service is the one that gets resolved, so the primary provider's services are moved to the end.
+        // This must happen before adding the game service provider, or the primary provider's own would be resolved instead
+        foreach (var descriptor in _primaryDescriptors)
+        {
+            Services.Remove(descriptor);
+            Services.Add(descriptor);
+        }
+
         Services.AddGameServiceProvider();
         if (_serviceProvider is not null)
         {

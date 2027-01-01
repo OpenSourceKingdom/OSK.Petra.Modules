@@ -258,9 +258,28 @@ public class ModuleServiceBuilderTests
         // Act
         var provider = builder.BuildServiceProvider();
 
-        // Asserty
+        // Assert
         var resolved = (ITestMarker)provider.GetService(typeof(ITestMarker))!;
-        Assert.NotSame(parentMarker, resolved);
+        Assert.Same(parentMarker, resolved);
+    }
+
+    [Fact]
+    public void BuildServiceProvider_InitialProviderSetAsPrimary_ParentRegistersGameServiceProvider_ResolvesOwnGameServiceProvider()
+    {
+        // Arrange
+        _mockServiceProvider.Setup(sp => sp.GetService(typeof(IGameServiceProvider)))
+            .Returns(_mockServiceProvider.Object);
+        _mockServiceProvider.Setup(sp => sp.GetServiceDescriptors())
+            .Returns([new ServiceDescriptor(typeof(IGameServiceProvider), _mockServiceProvider.Object)]);
+
+        var builder = new TestableModuleServiceBuilder(_mockConfigurationProvider.Object, _mockServiceProvider.Object, useAsPrimary: true);
+
+        // Act
+        var provider = builder.BuildServiceProvider();
+
+        // Assert
+        Assert.NotSame(_mockServiceProvider.Object, provider);
+        Assert.Same(provider, provider.GetService(typeof(IGameServiceProvider)));
     }
 
     [Fact]
