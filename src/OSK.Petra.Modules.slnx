@@ -1,6 +1,5 @@
 <Solution>
-  <Folder Name="/Engines/" />
-  <Folder Name="/Engines/Godot/">
+  <Folder Name="/Godot/">
     <Project Path="OSK.Petra.Godot.Modules.Services.UnitTests/OSK.Petra.Godot.Modules.Services.UnitTests.csproj">
       <BuildType Solution="Release|*" Project="ExportDebug" />
     </Project>
