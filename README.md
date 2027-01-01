@@ -1,15 +1,156 @@
 # OSK.Petra.Modules
 
-A core pillar of a game engine that represents scene or level that can be added or remvoed during runtime. This project contains the broad definitions and data for a simple, standard game module  
+Splits a game into modules, such as levels, scenes or buildings, that can be added and removed while the game runs. Each module can have its own
+services through dependency injection, and can share the services of a parent module, such as one that lasts for the whole game.
 
-# OSK.Petra.Modules.Services
+## Packages
 
-Enhances a standard game module by adding a dependency injection container to the module. This module is configured during a module load or start of a game, using one or more configurators. Additionally, parent modules can be used to provide access to DI services that might not have been directly registered in the child module. For example, a global module may container a global service module that registers globally used services and can then be used in conjunction with a child module to provide the require DI for the game module at runtime. Services will be looked up from the child module first, before proceeding to the parent, the parent's parent, etc. or failing if the dependency is not found anywhere in the DI tree
+| Package | What it contains |
+|---|---|
+| `OSK.Petra.Modules` | The engine-agnostic definition of a module |
+| `OSK.Petra.Modules.Services` | Modules with their own services, and the builder that creates them |
+| `OSK.Petra.Modules.Services.Configuration.Json` | Configuration for a module from a JSON file |
+| `OSK.Petra.Godot.Modules` | A module as a node in Godot |
+| `OSK.Petra.Godot.Modules.Services` | A module with its own services in Godot. Most Godot games only need this one |
 
-For dependency fallback, the `ModuleServiceBuilder` can be configured to use the parent module or the child module service provider as the primary provider for dependency resolution. In the event the primary provider does not contain a service dependency, the fallback provider will be used to retrieve it, if possible
+## Concepts
 
-Configuration from a JSON or other file can be provided using standard .NET IConfiguration mechanisms, or can be skipped entirely by using the provided `EmptyConfigurationProvider`.
+- `IModule`: A part of the game with a name. In Godot, extend the `GameModule` node.
+- `IServiceModule`: A module with its own services. In Godot, extend the `GameServiceModule` node.
+- `IModuleServiceBuilder`: Collects the services and configuration of a module, and builds its service provider.
+- `IModuleConfigurationProvider`: Provides the configuration of a module. It's optional.
+- `GameModuleBootstrapper`: The entry point in Godot. It builds the services of a module and initializes it.
+- `IGameServiceConfigurator`: Registers services in Godot. A module can implement it, or it can be a class that several modules share.
 
-# OSK.Petra.Modules.Services.Configuration.Json
+## Getting started in Godot
 
-Provides a configuration provider that uses JSON as the file source. By default, this provider will pull using the app's base path and the appsettings for the project, but this can be configured as needed.
+Make the module the root node of its scene, register its services, and initialize it when it enters the scene tree:
+
+```csharp
+public partial class LevelModule : GameServiceModule, IGameServiceConfigurator
+{
+    public override ModuleName ModuleName => "Level01";
+
+    public void Configure(IGameModuleServiceBuilder serviceBuilder)
+    {
+        serviceBuilder.Services.AddSingleton<IScoreService, ScoreService>();
+        serviceBuilder.AddNode<EnemySpawner>();
+    }
+
+    public override void _EnterTree() => GameModuleBootstrapper.Initialize(this);
+}
+```
+
+The module then fills every property and field marked with `[Inject]`, on itself and on all the nodes below it:
+
+```csharp
+public partial class Hud : Control
+{
+    [Inject]
+    private IScoreService Score { get; set; }
+
+    public override void _Ready() => Score.AddPoints(10);
+}
+```
+
+- Initialize in `_EnterTree`, so the nodes below the module can use their services in `_Ready`. Godot calls `_Ready` on child nodes before
+  their parent, so initializing in the module's `_Ready` is too late for them.
+- `AddNode` registers a node that's already in the scene, so other nodes can have it injected. It throws an `InvalidOperationException` if there's
+  none. To register it as an interface, use `AddNode<TInterface, TNode>()`.
+- A service that isn't registered throws an `InvalidOperationException`. Use `[Inject(NotRequired = true)]` to get null instead.
+
+Nodes that are added later aren't injected automatically. Do it yourself, before adding them to the scene tree:
+
+```csharp
+DependencyInjector.InjectDependencies(levelModule.Services, enemy);
+```
+
+## Sharing services with a parent module
+
+Set a parent to use its services as well, such as those of a global module that's an autoload:
+
+```csharp
+GameModuleBootstrapper.Initialize(this, options => options.WithParent(globalModule));
+```
+
+- The module's own services are used first, then those of its parent, the parent's parent, and so on.
+- Initialize the parent first. Its services are read when the module is initialized, so later changes aren't picked up.
+- A singleton of the parent is the same object in both modules. The exception is an open generic service, such as `typeof(Repository<>)`, which each
+  module creates for itself.
+- If the parent registered several services of the same type, the module only gets the last one.
+
+To reverse that order, make the parent the primary one. Its services are then used first, and the module's own only for what the parent doesn't have:
+
+```csharp
+GameModuleBootstrapper.Initialize(this, options => options.WithParent(globalModule, useParentProviderAsPrimary: true));
+```
+
+## Sharing registrations between modules
+
+To register the same services in several modules, put them in a class of their own:
+
+```csharp
+public class CombatServices : IGameServiceConfigurator
+{
+    public void Configure(IGameModuleServiceBuilder serviceBuilder)
+        => serviceBuilder.Services.AddSingleton<IDamageService, DamageService>();
+}
+```
+
+```csharp
+GameModuleBootstrapper.Initialize(this, options => options.WithServiceConfigurators(new CombatServices()));
+```
+
+They run in the order they're given, before the module's own `Configure`. Each module still gets its own instances.
+
+## Running code after a module is initialized
+
+Add an action for anything that has to start once every node has its services:
+
+```csharp
+serviceBuilder.AddPostInitializationAction<EnemySpawner>(spawner => spawner.Start());
+```
+
+## Configuration
+
+A module can read settings from an `IConfiguration`, which is available as `Configuration` on the service builder. To load it from a JSON file:
+
+```csharp
+GameModuleBootstrapper.Initialize(this, options => options.WithConfigurationProvider(new JsonConfigurationProvider("appsettings.json")));
+```
+
+- The file is read from the folder of the game's assemblies, unless you pass a base path. It throws a `FileNotFoundException` if the file doesn't exist.
+- The configuration is only on the builder. To inject it, register it with `serviceBuilder.Services.AddSingleton(serviceBuilder.Configuration)`.
+- Without a provider in the options, the module itself is used if it implements `IModuleConfigurationProvider`, then its parent. Otherwise
+  the configuration is empty.
+
+## Other engines
+
+Extend `ModuleServiceBuilder` to add what the engine needs, and implement `IServiceModule` on the engine's own type of object:
+
+```csharp
+public class EngineServiceBuilder(IGameServiceProvider parentServices) : ModuleServiceBuilder(parentServices)
+{
+}
+```
+
+```csharp
+var builder = new EngineServiceBuilder(globalModule.Services);
+builder.Services.AddSingleton<IScoreService, ScoreService>();
+
+var services = builder.BuildServiceProvider();
+levelModule.Initialize(services);
+
+foreach (var action in builder.PostInitializationActions)
+{
+    action(services);
+}
+```
+
+In its `Initialize`, the module keeps the services and calls `DependencyInjector.InjectDependencies` for each of its objects.
+
+# Documentation
+A [Docs Page](https://opensourcekingdom.github.io/OSK.Petra.Modules/index.html) is available to help with code search
+
+# Contributions and Issues
+Any and all contributions are appreciated! Please be sure to follow the branch naming convention OSK-{issue number}-{deliminated}-{branch}-{name} as current workflows rely on it for automatic issue closure. Please submit issues for discussion and tracking using the github issue tracker.

@@ -1,4 +1,11 @@
 <Solution>
+  <Folder Name="/Godot/">
+    <Project Path="OSK.Petra.Godot.Modules.Services.UnitTests/OSK.Petra.Godot.Modules.Services.UnitTests.csproj">
+      <BuildType Solution="Release|*" Project="ExportDebug" />
+    </Project>
+    <Project Path="OSK.Petra.Godot.Modules.Services/OSK.Petra.Godot.Modules.Services.csproj" />
+    <Project Path="OSK.Petra.Godot.Modules/OSK.Petra.Godot.Modules.csproj" />
+  </Folder>
   <Project Path="OSK.Petra.Modules.Services.Configuration.Json.UnitTests/OSK.Petra.Modules.Services.Configuration.Json.UnitTests.csproj" Id="967c7964-45b8-4165-8939-898a90b227f0" />
   <Project Path="OSK.Petra.Modules.Services.Configuration.Json/OSK.Petra.Modules.Services.Configuration.Json.csproj" />
   <Project Path="OSK.Petra.Modules.Services.UnitTests/OSK.Petra.Modules.Services.UnitTests.csproj" Id="31098589-f859-437a-940d-c113d5108101" />

@@ -1,0 +1,22 @@
+﻿<Project Sdk="Godot.NET.Sdk/4.4.0">
+
+	<PropertyGroup>
+		<TargetFramework>net8.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<LangVersion>12</LangVersion>
+
+		<Description>A game module implementation that utilizes .NET DI for the Petra game suite and framework, for use within Godot. </Description>
+		<PackageTags>OpenSourceKingdom, OpenSource, Petra, Game, Framework, Suite, Tool, Dependency, Inject, Injection, Container, Service, Provider, Module, Godot</PackageTags>
+		<Title>OSK.Petra.Godot.Modules.Services</Title>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="OSK.Extensions.Petra.Godot.DependencyInjection" Version="0.5.0" />
+	</ItemGroup>
+
+	<ItemGroup>
+	  <ProjectReference Include="..\OSK.Petra.Godot.Modules\OSK.Petra.Godot.Modules.csproj" />
+	  <ProjectReference Include="..\OSK.Petra.Modules.Services\OSK.Petra.Modules.Services.csproj" />
+	</ItemGroup>
+
+</Project>
