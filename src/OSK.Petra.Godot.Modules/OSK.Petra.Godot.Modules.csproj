@@ -1,0 +1,16 @@
+﻿<Project Sdk="Godot.NET.Sdk/4.4.0">
+
+	<PropertyGroup>
+		<TargetFramework>net8.0</TargetFramework>
+		<Nullable>enable</Nullable>
+
+		<Description>A standard game module implementation utilizing the Petra suite and framework, for use within Godot. </Description>
+		<PackageTags>OpenSourceKingdom, OpenSource, Petra, Game, Framework, Suite, Tool, Module, Godot</PackageTags>
+		<Title>OSK.Petra.Godot.Modules</Title>
+	</PropertyGroup>
+	
+	<ItemGroup>
+	  <ProjectReference Include="..\OSK.Petra.Modules\OSK.Petra.Modules.csproj" />
+	</ItemGroup>
+
+</Project>
